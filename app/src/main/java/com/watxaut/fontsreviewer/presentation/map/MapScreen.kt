@@ -40,6 +40,8 @@ import androidx.core.content.ContextCompat
 import com.watxaut.fontsreviewer.BuildConfig
 import com.watxaut.fontsreviewer.R
 import com.watxaut.fontsreviewer.domain.model.Fountain
+import kotlin.math.cos
+import kotlin.math.pow
 
 @Composable
 fun MapScreen(
@@ -530,17 +532,49 @@ fun MapboxMapView(
             )
         }
         
+        // Add user location accuracy circle (blue semitransparent, like Google Maps)
+        if (userLocation != null && userLocation.hasAccuracy()) {
+            val accuracyAnnotation = remember(userLocation, currentZoom) {
+                // Calculate radius in pixels based on accuracy and zoom level
+                // At zoom 13: ~76m per pixel, at zoom 15: ~19m per pixel, at zoom 17: ~4.8m per pixel
+                // Formula: pixels = meters / (156543.03392 * cos(latitude) / 2^zoomLevel)
+                val metersPerPixel = 156543.03392 * cos(userLocation.latitude * Math.PI / 180.0) / pow(2.0, currentZoom)
+                val radiusInPixels = (userLocation.accuracy / metersPerPixel).coerceIn(10.0, 300.0)
+
+                listOf(
+                    CircleAnnotationOptions()
+                        .withPoint(Point.fromLngLat(userLocation.longitude, userLocation.latitude))
+                        .withCircleRadius(radiusInPixels)
+                        .withCircleColor("#4285F4") // Google blue
+                        .withCircleOpacity(0.2) // Semitransparent
+                        .withCircleStrokeColor("#4285F4") // Blue border
+                        .withCircleStrokeWidth(1.0)
+                        .withCircleStrokeOpacity(0.5)
+                        .withCircleSortKey(5.0) // Render below the location marker
+                )
+            }
+
+            CircleAnnotationGroup(
+                annotations = accuracyAnnotation
+            )
+        }
+
         // Add user location marker (red circle with white border)
         if (userLocation != null) {
-            CircleAnnotationGroup(
-                annotations = listOf(
+            val userLocationAnnotation = remember(userLocation) {
+                listOf(
                     CircleAnnotationOptions()
                         .withPoint(Point.fromLngLat(userLocation.longitude, userLocation.latitude))
                         .withCircleRadius(8.0)
                         .withCircleColor("#FF0000") // Red
                         .withCircleStrokeColor("#FFFFFF") // White border
                         .withCircleStrokeWidth(3.0)
+                        .withCircleSortKey(6.0) // Render on top of accuracy circle
                 )
+            }
+
+            CircleAnnotationGroup(
+                annotations = userLocationAnnotation
             )
         }
         }
